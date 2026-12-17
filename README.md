@@ -168,9 +168,10 @@ edfiCacheJson.table=<database>.dms.DocumentCache
 ```
 
 `table` is required and must be the exact `<database>.<schema>.<table>` identifier Debezium
-uses for the cache table. The converter claims only the `DocumentJson` column of that table,
-and only when its type is `json`; every other column keeps Debezium's default handling. JSON
-text is passed through unchanged. A value SQL Server CDC leaves out of an update's before
+uses for the cache table, including case. If it differs, the column is dropped and the worker
+log has a warning with both names. The converter claims only the `DocumentJson` column of that
+table, and only when its type is `json`; every other column keeps Debezium's default handling.
+JSON text is passed through unchanged. A value SQL Server CDC leaves out of an update's before
 image is published as Debezium's `__debezium_unavailable_value` marker, which `DocumentState`
 rejects wherever a document is required. Do not configure it for an `nvarchar(max)` cache.
 

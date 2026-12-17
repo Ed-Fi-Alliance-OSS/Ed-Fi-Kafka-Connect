@@ -6,6 +6,8 @@
 package org.edfi.kafka.connect.converters;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.OptionalInt;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicReference;
@@ -19,6 +21,12 @@ import org.apache.kafka.connect.errors.DataException;
 
 import io.debezium.spi.converter.CustomConverter;
 import io.debezium.spi.converter.RelationalColumn;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -80,6 +88,22 @@ class SqlServerDocumentCacheJsonConverterTest {
     @MethodSource("otherColumns")
     void Given_Any_Other_Column_Should_Leave_Debezium_Default_Handling(final RelationalColumn column) {
         assertThat(register(column).isRegistered()).isFalse();
+    }
+
+    @Test
+    void Given_Native_Json_Column_On_Another_Table_Should_Warn_With_Both_Names() {
+        final List<String> warnings = warningsFrom(column("EDFI_CDC.dms.DocumentCache", COLUMN, "json", false));
+
+        assertThat(warnings).singleElement().asString()
+                .contains("EDFI_CDC.dms.DocumentCache.DocumentJson")
+                .contains("configured for table " + TABLE);
+    }
+
+    @Test
+    void Given_Columns_That_Are_Not_Native_Document_Json_Should_Not_Warn() {
+        assertThat(warningsFrom(column("edfi_cdc.dms.Document", "DocumentUuid", "uniqueidentifier", false))).isEmpty();
+        assertThat(warningsFrom(column("edfi_cdc.dms.Document", COLUMN, "nvarchar", false))).isEmpty();
+        assertThat(warningsFrom(column(TABLE, COLUMN, "json", false))).isEmpty();
     }
 
     @Test
@@ -164,6 +188,28 @@ class SqlServerDocumentCacheJsonConverterTest {
                 Arguments.of((Object) "{\"secret\":1}".getBytes(StandardCharsets.UTF_8)),
                 Arguments.of(new StringBuilder("{\"secret\":1}")),
                 Arguments.of(42));
+    }
+
+    private static List<String> warningsFrom(final RelationalColumn column) {
+        final List<String> warnings = new ArrayList<>();
+        final AbstractAppender appender = new AbstractAppender("warnings", null, null, true, Property.EMPTY_ARRAY) {
+            @Override
+            public void append(final LogEvent event) {
+                if (event.getLevel() == Level.WARN) {
+                    warnings.add(event.getMessage().getFormattedMessage());
+                }
+            }
+        };
+        final Logger logger = (Logger) LogManager.getLogger(SqlServerDocumentCacheJsonConverter.class);
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.WARN);
+        try {
+            register(column);
+        } finally {
+            logger.removeAppender(appender);
+        }
+        return warnings;
     }
 
     private static Registration register(final RelationalColumn column) {

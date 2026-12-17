@@ -60,9 +60,15 @@ public final class SqlServerDocumentCacheJsonConverter implements CustomConverte
         if (table == null) {
             throw new IllegalStateException("SqlServerDocumentCacheJsonConverter was not configured");
         }
-        if (!table.equals(column.dataCollection())
-                || !DOCUMENT_JSON_COLUMN.equals(column.name())
+        if (!DOCUMENT_JSON_COLUMN.equals(column.name())
                 || !NATIVE_JSON_TYPE_NAME.equalsIgnoreCase(column.typeName())) {
+            return;
+        }
+        if (!table.equals(column.dataCollection())) {
+            // Debezium drops the column, and the failure it causes later does not name this setting.
+            LOGGER.warn("Ignoring native JSON column {}.{}: the converter is configured for table {}, "
+                    + "and the name must match exactly, including case",
+                    column.dataCollection(), DOCUMENT_JSON_COLUMN, table);
             return;
         }
 

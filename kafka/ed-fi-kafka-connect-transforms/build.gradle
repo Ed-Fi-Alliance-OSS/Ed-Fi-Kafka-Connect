@@ -100,8 +100,8 @@ dependencies {
     testImplementation "org.apache.kafka:connect-json:$kafkaVersion"
 
     testRuntimeOnly "org.apache.logging.log4j:log4j-slf4j-impl:2.25.4"
-    testRuntimeOnly "org.apache.logging.log4j:log4j-api:2.25.4"
-    testRuntimeOnly "org.apache.logging.log4j:log4j-core:2.25.4"
+    testImplementation "org.apache.logging.log4j:log4j-api:2.25.4"
+    testImplementation "org.apache.logging.log4j:log4j-core:2.25.4"
 }
 
 checkstyle {
@@ -119,6 +119,8 @@ test {
 }
 
 jar {
+    // This converter ships only beside the SQL Server connector, see sqlServerConverterJar.
+    exclude 'org/edfi/kafka/connect/converters/SqlServerDocumentCacheJsonConverter*'
     manifest {
         attributes(
                 'Version': "${getArchiveVersion()}"

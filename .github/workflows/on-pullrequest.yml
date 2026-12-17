@@ -199,7 +199,11 @@ jobs:
       - name: Verify the SQL Server connector loads the native JSON converter and pinned JDBC driver
         run: |
           set -euo pipefail
-          driver=$(grep -oP '^ARG mssql_jdbc=\K\S+' kafka/Dockerfile)
+          driver=$(grep -oP '^ARG mssql_jdbc=\K\S+' kafka/Dockerfile || true)
+          if [ -z "$driver" ]; then
+            echo "::error::Could not read 'ARG mssql_jdbc' from kafka/Dockerfile"
+            exit 1
+          fi
           docker run --rm --entrypoint java \
             -v "$PWD/kafka/ci-smoke/SqlServerNativeJsonSmoke.java:/tmp/SqlServerNativeJsonSmoke.java:ro" \
             ed-fi-kafka-connect:smoke -cp '/kafka/libs/*' /tmp/SqlServerNativeJsonSmoke.java "mssql-jdbc-${driver}.jar"
