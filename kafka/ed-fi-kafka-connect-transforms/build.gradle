@@ -100,8 +100,8 @@ dependencies {
     testImplementation "org.apache.kafka:connect-json:$kafkaVersion"
 
     testRuntimeOnly "org.apache.logging.log4j:log4j-slf4j-impl:2.25.4"
-    testRuntimeOnly "org.apache.logging.log4j:log4j-api:2.25.4"
-    testRuntimeOnly "org.apache.logging.log4j:log4j-core:2.25.4"
+    testImplementation "org.apache.logging.log4j:log4j-api:2.25.4"
+    testImplementation "org.apache.logging.log4j:log4j-core:2.25.4"
 }
 
 checkstyle {
@@ -119,6 +119,8 @@ test {
 }
 
 jar {
+    // This converter ships only beside the SQL Server connector, see sqlServerConverterJar.
+    exclude 'org/edfi/kafka/connect/converters/SqlServerDocumentCacheJsonConverter*'
     manifest {
         attributes(
                 'Version': "${getArchiveVersion()}"
@@ -133,6 +135,16 @@ tasks.register('partitionerJar', Jar) {
     destinationDirectory = layout.buildDirectory.dir('partitioner')
     from(sourceSets.main.output) {
         include 'org/edfi/kafka/connect/partitioner/**'
+    }
+}
+
+// Debezium loads column converters with the source connector's class loader, which cannot see
+// the isolated Ed-Fi plugin directory. Ship only this converter beside the SQL Server connector.
+tasks.register('sqlServerConverterJar', Jar) {
+    archiveBaseName = 'ed-fi-kafka-connect-sqlserver-converter'
+    destinationDirectory = layout.buildDirectory.dir('sqlserver-converter')
+    from(sourceSets.main.output) {
+        include 'org/edfi/kafka/connect/converters/SqlServerDocumentCacheJsonConverter*'
     }
 }
 

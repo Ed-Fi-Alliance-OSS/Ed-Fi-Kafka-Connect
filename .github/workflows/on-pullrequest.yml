@@ -193,6 +193,21 @@ jobs:
             -v "$PWD/kafka/ci-smoke/PluginIsolationSmoke.java:/tmp/PluginIsolationSmoke.java:ro" \
             ed-fi-kafka-connect:smoke -cp '/kafka/libs/*' /tmp/PluginIsolationSmoke.java
 
+      # Debezium resolves a column converter and the JDBC driver with the SQL Server connector's own
+      # class loader. The driver is replaced in kafka/Dockerfile because the base image's bundled
+      # one does not report SQL Server 2025 native json columns.
+      - name: Verify the SQL Server connector loads the native JSON converter and pinned JDBC driver
+        run: |
+          set -euo pipefail
+          driver=$(grep -oP '^ARG mssql_jdbc=\K\S+' kafka/Dockerfile || true)
+          if [ -z "$driver" ]; then
+            echo "::error::Could not read 'ARG mssql_jdbc' from kafka/Dockerfile"
+            exit 1
+          fi
+          docker run --rm --entrypoint java \
+            -v "$PWD/kafka/ci-smoke/SqlServerNativeJsonSmoke.java:/tmp/SqlServerNativeJsonSmoke.java:ro" \
+            ed-fi-kafka-connect:smoke -cp '/kafka/libs/*' /tmp/SqlServerNativeJsonSmoke.java "mssql-jdbc-${driver}.jar"
+
       # The load checks above stop at linking. Jackson is provided by the Connect runtime
       # (compileOnly in build.gradle, not bundled in the plugin jar) and is first resolved when
       # the transforms process a record, so a missing or incompatible runtime Jackson passes
