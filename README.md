@@ -138,6 +138,22 @@ include.schema.changes=false
 time.precision.mode=isostring
 ```
 
+`include.schema.changes=false` keeps SQL Server schema-change records out of the same
+connector task that runs `DocumentState`; the required internal schema history settings are
+separate and remain enabled. `DocumentState` requires both retained temporal columns,
+`dms.DocumentCache.LastModifiedAt` and `dms.DocumentCache.ContentCreatedAt`, to arrive as
+non-optional `STRING` values with a version 1 Debezium logical type:
+`io.debezium.time.IsoTimestamp` from SQL Server and `io.debezium.time.ZonedTimestamp` from
+PostgreSQL. Debezium's default `adaptive` mode emits SQL Server `datetime2(7)` as an `INT64`
+`io.debezium.time.NanoTimestamp`, which is rejected as an unsupported retained-row field
+shape.
+
+Both values must be UTC. The transform publishes them as `lastModifiedAt` and
+`documentCreatedAt`, truncated (never rounded) to whole seconds in `yyyy-MM-ddTHH:mm:ssZ`.
+A missing, null, malformed, non-UTC or unavailable value fails the record; it is never
+replaced with the current time. `documentCreatedAt` appears only in the envelope, not in
+the embedded `document`.
+
 #### SQL Server native `json` DocumentCache
 
 When `dms.DocumentCache.DocumentJson` is a SQL Server 2025 native `json` column, Debezium 3.6
@@ -168,22 +184,6 @@ native `json` columns during column discovery, with the checksum-pinned version 
 This converter is temporary. It is needed only until Debezium supports the SQL Server `json`
 type ([debezium/dbz#3320](https://github.com/debezium/dbz/issues/3320)). DMS-1778 tracks its
 removal.
-
-`include.schema.changes=false` keeps SQL Server schema-change records out of the same
-connector task that runs `DocumentState`; the required internal schema history settings are
-separate and remain enabled. `DocumentState` requires both retained temporal columns,
-`dms.DocumentCache.LastModifiedAt` and `dms.DocumentCache.ContentCreatedAt`, to arrive as
-non-optional `STRING` values with a version 1 Debezium logical type:
-`io.debezium.time.IsoTimestamp` from SQL Server and `io.debezium.time.ZonedTimestamp` from
-PostgreSQL. Debezium's default `adaptive` mode emits SQL Server `datetime2(7)` as an `INT64`
-`io.debezium.time.NanoTimestamp`, which is rejected as an unsupported retained-row field
-shape.
-
-Both values must be UTC. The transform publishes them as `lastModifiedAt` and
-`documentCreatedAt`, truncated (never rounded) to whole seconds in `yyyy-MM-ddTHH:mm:ssZ`.
-A missing, null, malformed, non-UTC or unavailable value fails the record; it is never
-replaced with the current time. `documentCreatedAt` appears only in the envelope, not in
-the embedded `document`.
 
 ## Running transformations
 
