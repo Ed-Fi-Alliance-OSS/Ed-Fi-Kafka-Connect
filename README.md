@@ -165,6 +165,10 @@ on. The image replaces the driver bundled with Debezium 3.6 (12.4.2), which does
 native `json` columns during column discovery, with the checksum-pinned version declared as
 `mssql_jdbc` in [kafka/Dockerfile](kafka/Dockerfile).
 
+This converter is temporary. It is needed only until Debezium supports the SQL Server `json`
+type ([debezium/dbz#3320](https://github.com/debezium/dbz/issues/3320)). DMS-1778 tracks its
+removal.
+
 `include.schema.changes=false` keeps SQL Server schema-change records out of the same
 connector task that runs `DocumentState`; the required internal schema history settings are
 separate and remain enabled. `DocumentState` requires both retained temporal columns,
