@@ -21,3 +21,8 @@ custom Kafka transformations include lines of code copied from and inspired by
 [Aiven-Open/transforms-for-apache-kafka-connect](https://github.com/Aiven-Open/transforms-for-apache-kafka-connect).
 Aiven Open's work is distributed and modified under terms of the Apache License,
 Version 2.0.
+
+This product distributes the [Microsoft JDBC Driver for SQL
+Server](https://github.com/microsoft/mssql-jdbc) in its original form, replacing
+the version bundled with the Debezium base image. It is distributed under terms
+of the MIT License.

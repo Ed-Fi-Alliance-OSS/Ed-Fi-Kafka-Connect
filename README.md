@@ -138,6 +138,33 @@ include.schema.changes=false
 time.precision.mode=isostring
 ```
 
+#### SQL Server native `json` DocumentCache
+
+When `dms.DocumentCache.DocumentJson` is a SQL Server 2025 native `json` column, Debezium 3.6
+has no mapping for that type and drops the column from the change event. Add this Debezium
+column converter so the column is still published as the plain, non-optional Kafka Connect
+`STRING` that `DocumentState` requires for SQL Server:
+
+```properties
+converters=edfiCacheJson
+edfiCacheJson.type=org.edfi.kafka.connect.converters.SqlServerDocumentCacheJsonConverter
+edfiCacheJson.table=<database>.dms.DocumentCache
+```
+
+`table` is required and must be the exact `<database>.<schema>.<table>` identifier Debezium
+uses for the cache table. The converter claims only the `DocumentJson` column of that table,
+and only when its type is `json`; every other column keeps Debezium's default handling. JSON
+text is passed through unchanged. A value SQL Server CDC leaves out of an update's before
+image is published as Debezium's `__debezium_unavailable_value` marker, which `DocumentState`
+rejects wherever a document is required. Do not configure it for an `nvarchar(max)` cache.
+
+Unlike the transformations above, Debezium loads column converters with the source
+connector's class loader. The image therefore ships this one class in
+`/kafka/connect/debezium-connector-sqlserver`, next to the Microsoft JDBC driver it depends
+on. The image replaces the driver bundled with Debezium 3.6 (12.4.2), which does not report
+native `json` columns during column discovery, with the checksum-pinned version declared as
+`mssql_jdbc` in [kafka/Dockerfile](kafka/Dockerfile).
+
 `include.schema.changes=false` keeps SQL Server schema-change records out of the same
 connector task that runs `DocumentState`; the required internal schema history settings are
 separate and remain enabled. `DocumentState` requires both retained temporal columns,
