@@ -120,6 +120,16 @@ jobs:
             -v "$PWD/kafka/ci-smoke/PluginIsolationSmoke.java:/tmp/PluginIsolationSmoke.java:ro" \
             "$CANDIDATE" -cp '/kafka/libs/*' /tmp/PluginIsolationSmoke.java
 
+      - name: Verify candidate SQL Server native JSON converter and JDBC driver
+        env:
+          CANDIDATE: ${{ env.IMAGE_NAME }}@${{ steps.candidate.outputs.digest }}
+        run: |
+          set -euo pipefail
+          driver=$(grep -oP '^ARG mssql_jdbc=\K\S+' kafka/Dockerfile)
+          docker run --rm --entrypoint java \
+            -v "$PWD/kafka/ci-smoke/SqlServerNativeJsonSmoke.java:/tmp/SqlServerNativeJsonSmoke.java:ro" \
+            "$CANDIDATE" -cp '/kafka/libs/*' /tmp/SqlServerNativeJsonSmoke.java "mssql-jdbc-${driver}.jar"
+
       - name: Setup dotnet
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:

@@ -6,7 +6,7 @@
 FROM gradle:8.2.1-jdk-focal@sha256:89b352a0d0d40bb7294cbe5ffd4d9a8824cac6174f9ecc786c0d53ef4663863f AS build
 COPY --chown=gradle:gradle /ed-fi-kafka-connect-transforms /home/gradle/src
 WORKDIR /home/gradle/src
-RUN gradle installDist partitionerJar --no-daemon
+RUN gradle installDist partitionerJar sqlServerConverterJar --no-daemon
 
 FROM quay.io/debezium/connect:3.6.0.Final@sha256:698f0559e667a242f962221079e75917b2b7a3ad4de62661e977628da0e33b45
 LABEL maintainer="Ed-Fi Alliance, LLC and Contributors <techsupport@ed-fi.org>"
@@ -59,6 +59,24 @@ COPY --from=build /home/gradle/src/build/libs /kafka/connect/ed-fi-kafka-connect
 # Kafka producer client overrides, such as producer.override.partitioner.class, are loaded
 # from the worker/client classpath rather than the isolated Connect plugin path.
 COPY --from=build /home/gradle/src/build/partitioner/*.jar /kafka/libs/
+
+# SQL Server 2025 native json columns: the Debezium 3.6 base bundles mssql-jdbc 12.4.2, which
+# does not report them during column discovery. Replace only the SQL Server source connector's
+# driver, and ship the DocumentCache column converter beside it because Debezium resolves
+# column converters with that connector's class loader, not the Ed-Fi plugin directory.
+ARG mssql_jdbc=13.6.3.jre11
+ARG mssql_jdbc_sha256=68d62bf746aebd53379d85d98dcf52f71c1ea959341f3e649bd15eedd43964a6
+WORKDIR /kafka/connect/debezium-connector-sqlserver
+RUN jar="mssql-jdbc-${mssql_jdbc}.jar" && \
+    curl --fail --silent --show-error --location --proto '=https' \
+        "https://repo1.maven.org/maven2/com/microsoft/sqlserver/mssql-jdbc/${mssql_jdbc}/${jar}" \
+        --output "$jar" && \
+    echo "${mssql_jdbc_sha256}  ${jar}" | sha256sum --check && \
+    chmod 644 "$jar" && \
+    rm mssql-jdbc-12.4.2.jre8.jar && \
+    test "$(find . -maxdepth 1 -name 'mssql-jdbc-*.jar' | wc -l)" -eq 1
+COPY --from=build --chown=kafka --chmod=644 /home/gradle/src/build/sqlserver-converter/*.jar ./
+WORKDIR /kafka/connect/
 
 # Standard exporter pinned independently of the Debezium base. The immutable mapping
 # lives outside /kafka/config, which existing deployments can mount as a volume.

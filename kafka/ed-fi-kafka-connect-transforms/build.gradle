@@ -136,6 +136,16 @@ tasks.register('partitionerJar', Jar) {
     }
 }
 
+// Debezium loads column converters with the source connector's class loader, which cannot see
+// the isolated Ed-Fi plugin directory. Ship only this converter beside the SQL Server connector.
+tasks.register('sqlServerConverterJar', Jar) {
+    archiveBaseName = 'ed-fi-kafka-connect-sqlserver-converter'
+    destinationDirectory = layout.buildDirectory.dir('sqlserver-converter')
+    from(sourceSets.main.output) {
+        include 'org/edfi/kafka/connect/converters/SqlServerDocumentCacheJsonConverter*'
+    }
+}
+
 def setVersionInGradleProperties(ver) {
     logger.quiet('Changing version in gradle.properties to {}', ver)
     file('gradle.properties.new').withWriter { writer ->
